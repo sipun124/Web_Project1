@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4WD Voice-Controlled Wi-Fi Robot Car — Blueprint & Simulator</title>
+  <style>
+    :root {
+      --bg: #0b1628;
+      --card: #10203a;
+      --border: #1e3a5f;
+      --accent: #38bdf8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; color: var(--accent); }
+    p.sub { margin: 0; color: var(--muted); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .tab-btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .tab-btn.active { background: var(--accent); color: #04101f; border-color: var(--accent); }
+    .panel { display: none; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+    .panel.active { display: block; }
+    .sim-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; }
+    @media (max-width: 720px) { .sim-grid { grid-template-columns: 1fr; } }
+    .lcd {
+      background: #14532d;
+      border: 4px solid #334155;
+      border-radius: 8px;
+      padding: 14px 18px;
+      font-family: "Courier New", monospace;
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #bbf7d0;
+      letter-spacing: 1px;
+      box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+      margin-bottom: 16px;
+    }
+    .controls { text-align: center; }
+    .mic-btn {
+      background: var(--accent);
+      color: #04101f;
+      border: none;
+      padding: 14px 22px;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      max-width: 300px;
+    }
+    .mic-btn.listening { background: var(--danger); color: #fff; }
+    .dpad { display: inline-grid; grid-template-columns: repeat(3, 84px); gap: 8px; margin-top: 16px; }
+    .dpad button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--accent);
+      padding: 14px 0;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .dpad button.stop { background: var(--danger); border-color: var(--danger); }
+    .slider-wrap { margin: 16px auto; max-width: 300px; }
+    input[type="range"] { width: 100%; }
+    .rover-stage {
+      background: #070f1d;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .car {
+      width: 90px;
+      height: 120px;
+      background: #1d4ed8;
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      transition: transform 0.25s ease;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid var(--border); padding: 10px 12px; text-align: left; }
+    th { background: #0b1628; color: var(--accent); }
+    .checklist label { display: block; padding: 8px 0; cursor: pointer; }
+    .log { margin-top: 10px; font-family: monospace; color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>4WD Voice-Controlled Wi-Fi Robot Car</h1>
+      <p class="sub">Arduino Uno R3 + ESP8266 NodeMCU + L298N Motor Driver + 16x2 LCD + LM2596 5V Buck</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('sim', this)">Interactive Simulator</button>
+      <button class="tab-btn" onclick="showTab('pinout', this)">Wiring & Pinout Table</button>
+      <button class="tab-btn" onclick="showTab('sop', this)">Operating Checklist</button>
+    </div>
+
+    <div id="sim" class="panel active">
+      <div class="sim-grid">
+        <div class="controls">
+          <div class="lcd">
+            <div id="lcd1">VOICE BOT READY </div>
+            <div id="lcd2">PWM SPEED: 168  </div>
+          </div>
+          <button class="mic-btn" id="micBtn" onclick="startVoice()">Tap &amp; Speak Command</button>
+          <div class="log" id="simLog">Status: Idle</div>
+          <div class="slider-wrap">
+            <label>PWM Speed (0–255): <strong id="spdLbl">168</strong></label>
+            <input type="range" min="0" max="255" value="168" oninput="updateSpeed(this.value)" />
+          </div>
+          <div class="dpad">
+            <div></div>
+            <button onclick="execCmd('F')">FWD</button>
+            <div></div>
+            <button onclick="execCmd('L')">LEFT</button>
+            <button class="stop" onclick="execCmd('S')">STOP</button>
+            <button onclick="execCmd('R')">RIGHT</button>
+            <div></div>
+            <button onclick="execCmd('B')">BACK</button>
+            <div></div>
+          </div>
+        </div>
+        <div class="rover-stage">
+          <div class="car" id="carBox">ROVER</div>
+          <p class="sub" style="margin-top:14px;">Virtual Chassis &amp; 16x2 LCD Preview</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="pinout" class="panel">
+      <h3>Complete Hardware Connection Table</h3>
+      <table>
+        <thead>
+          <tr><th>Module</th><th>Module Pin</th><th>Connects To</th><th>Function</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ESP8266 NodeMCU</td><td>D6 (GPIO12)</td><td>Arduino Uno Pin 2</td><td>SoftwareSerial TX → RX (9600 baud)</td></tr>
+          <tr><td>ESP8266 NodeMCU</td><td>VIN / GND</td><td>Breadboard +5V / GND</td><td>Regulated 5V Logic Power</td></tr>
+          <tr><td>L298N Driver</td><td>ENA / ENB</td><td>Arduino Uno Pins 5 &amp; 6</td><td>PWM Speed Control (Jumpers Removed)</td></tr>
+          <tr><td>L298N Driver</td><td>IN1, IN2, IN3, IN4</td><td>Arduino Uno Pins 7, 8, 9, 10</td><td>Motor Direction Control</td></tr>
+          <tr><td>L298N Driver</td><td>+12V / GND</td><td>Battery + / Common GND</td><td>Motor Power Supply (7.4V–12V)</td></tr>
+          <tr><td>16x2 LCD</td><td>RS, E</td><td>Arduino Uno A0, A1</td><td>LCD Register Select &amp; Enable</td></tr>
+          <tr><td>16x2 LCD</td><td>DB4, DB5, DB6, DB7</td><td>Arduino Uno A2, A3, A4, A5</td><td>4-Bit Parallel Data Bus</td></tr>
+          <tr><td>16x2 LCD</td><td>VSS, RW, VEE, LED-</td><td>Breadboard GND</td><td>Ground &amp; Max Contrast</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="sop" class="panel checklist">
+      <h3>Pre-Demo &amp; Operating Checklist</h3>
+      <label><input type="checkbox" /> 1. Turn on smartphone 2.4 GHz Personal Hotspot.</label>
+      <label><input type="checkbox" /> 2. Flip robot Master Rocker Switch ON and verify LCD displays <code>VOICE BOT READY</code>.</label>
+      <label><input type="checkbox" /> 3. Wait 5–10 seconds for ESP8266 to join hotspot and note its IPv4 address.</label>
+      <label><input type="checkbox" /> 4. Open <code>http://&lt;ESP_IP&gt;</code> in Google Chrome (enable insecure origin flag for mic if needed).</label>
+      <label><input type="checkbox" /> 5. Set PWM Speed Slider to 160–180 and speak commands ("forward", "backward", "left", "right", "stop").</label>
+      <label><input type="checkbox" /> 6. Say "Stop" and switch Master Rocker Switch OFF after demonstration.</label>
+    </div>
+  </div>
+
+  <script>
+    let speed = 168;
+    let angle = 0;
+    let offsetY = 0;
+
+    function showTab(id, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function updateSpeed(val) {
+      speed = parseInt(val, 10);
+      document.getElementById('spdLbl').innerText = speed;
+      document.getElementById('lcd2').innerText = 'PWM SPEED: ' + speed;
+      document.getElementById('simLog').innerText = 'Sent: V' + speed;
+    }
+
+    function execCmd(c) {
+      const lcd1 = document.getElementById('lcd1');
+      const car = document.getElementById('carBox');
+      document.getElementById('simLog').innerText = 'Sent: ' + c;
+      if (c === 'F') { lcd1.innerText = 'MOVING FORWARD  '; offsetY = -18; }
+      else if (c === 'B') { lcd1.innerText = 'MOVING BACKWARD '; offsetY = 18; }
+      else if (c === 'L') { lcd1.innerText = 'TURNING LEFT    '; angle -= 30; }
+      else if (c === 'R') { lcd1.innerText = 'TURNING RIGHT   '; angle += 30; }
+      else { lcd1.innerText = 'STOPPED [IDLE]  '; offsetY = 0; }
+      car.style.transform = `translateY(${offsetY}px) rotate(${angle}deg)`;
+    }
+
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { alert('SpeechRecognition requires Google Chrome.'); return; }
+      const rec = new SR();
+      rec.lang = 'en-US';
+      const btn = document.getElementById('micBtn');
+      btn.classList.add('listening');
+      btn.innerText = 'Listening...';
+      rec.onresult = (e) => {
+        const txt = e.results[0][0].transcript.toLowerCase();
+        document.getElementById('simLog').innerText = 'Heard: "' + txt + '"';
+        const num = txt.match(/\d+/);
+        if (txt.includes('speed') && num) updateSpeed(Math.min(255, parseInt(num[0], 10)));
+        else if (txt.includes('forward') || txt.includes('go')) execCmd('F');
+        else if (txt.includes('back') || txt.includes('reverse')) execCmd('B');
+        else if (txt.includes('left')) execCmd('L');
+        else if (txt.includes('right')) execCmd('R');
+        else if (txt.includes('stop')) execCmd('S');
+      };
+      rec.onend = () => {
+        btn.classList.remove('listening');
+        btn.innerText = 'Tap & Speak Command';
+      };
+      rec.start();
+    }
+  </script>
+</body>
+</html>
