@@ -2,8 +2,8 @@
 #include <ESP8266WebServer.h>
 #include <SoftwareSerial.h>
 
-const char* ssid = "YOUR_PHONE_HOTSPOT_NAME";
-const char* password = "YOUR_PHONE_HOTSPOT_PASSWORD";
+const char* ssid = "Redmi Note 12 Pro 5G";
+const char* password = "Amlan9861";
 
 SoftwareSerial unoSerial(14, 12); // D6 (GPIO12) TX -> Arduino Pin 2
 ESP8266WebServer server(80);
